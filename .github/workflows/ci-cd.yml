@@ -1,0 +1,143 @@
+name: CI/CD Ingetin
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingetin-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.4'
+  GO_VERSION: '1.27.5'
+  API_URL: http://127.0.0.1:8080
+
+jobs:
+  checks:
+    name: Go, PostgreSQL dan Flutter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ingetin
+          POSTGRES_DB: ingetin_test
+          POSTGRES_PASSWORD: test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ingetin -d ingetin_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      DATABASE_URL: postgres://ingetin:test_only@127.0.0.1:5432/ingetin_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: backend/go.sum
+      - name: Periksa format, uji dan build API
+        working-directory: backend
+        run: |
+          gofmt -l . > "$RUNNER_TEMP/gofmt.txt"
+          if [ -s "$RUNNER_TEMP/gofmt.txt" ]; then
+            cat "$RUNNER_TEMP/gofmt.txt"
+            exit 1
+          fi
+          go vet ./...
+          go test -count=1 -v ./...
+          go build -o "$RUNNER_TEMP/ingetin-api" .
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Periksa format dan analisis Flutter
+        working-directory: frontend
+        run: |
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze --no-pub
+      - name: Uji Flutter dan integrasi backup dengan API
+        working-directory: frontend
+        run: |
+          "$RUNNER_TEMP/ingetin-api" &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$API_URL/health"
+          flutter test --no-pub --reporter expanded \
+            --dart-define=TEST_API=true --dart-define=API_URL="$API_URL"
+
+  delivery:
+    name: APK Android dan server Windows
+    needs: checks
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: backend/go.sum
+      - name: Build server Windows x64
+        run: |
+          mkdir -p dist/windows
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go -C backend build -trimpath -o ../dist/windows/ingetin-server.exe .
+          cp compose.yaml dist/windows/
+          sed 's/$/\r/' server.cmd > dist/windows/server.cmd
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Siapkan Android NDK
+        run: |
+          ndk=28.2.13676358
+          if [ ! -f "$ANDROID_HOME/ndk/$ndk/source.properties" ]; then
+            cli="$ANDROID_HOME/cmdline-tools/latest/bin/android"
+            if [ -x "$cli" ]; then
+              "$cli" --sdk="$ANDROID_HOME" --no-metrics sdk install "ndk;$ndk"
+            else
+              sdkmanager "ndk;$ndk"
+            fi
+          fi
+      - name: Build dan verifikasi APK debug untuk HP
+        working-directory: frontend
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --no-pub --dart-define=API_URL="$API_URL"
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          mkdir -p ../dist/android
+          cp "$apk" ../dist/android/Ingetin-debug.apk
+      - name: Unggah APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Ingetin-Android-debug
+          path: dist/android/Ingetin-debug.apk
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+      - name: Unggah server
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Ingetin-Windows-x64
+          path: dist/windows/
+          retention-days: 14
+          if-no-files-found: error
