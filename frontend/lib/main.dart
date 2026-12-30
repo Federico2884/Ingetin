@@ -38,6 +38,7 @@ class Ingetin extends StatelessWidget {
         backgroundColor: paper,
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
+          fontFamily: 'Roboto',
           fontWeight: FontWeight.w800,
           fontSize: 22,
           color: ink,
@@ -161,7 +162,15 @@ class _PlannerState extends State<Planner> with WidgetsBindingObserver {
           kind,
           items,
           original: entry,
-          initialTitle: from?.title ?? '',
+          initialTitle:
+              from?.title.split('\n').first.characters.take(200).toString() ??
+              '',
+          initialDetail:
+              from != null &&
+                  (from.title.contains('\n') ||
+                      from.title.characters.length > 200)
+              ? from.title
+              : '',
           initialCourse: from?.course ?? '',
           weekday: day,
         ),

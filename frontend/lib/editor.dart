@@ -7,6 +7,7 @@ class Editor extends StatefulWidget {
   final Kind kind;
   final Entry? original;
   final String initialTitle;
+  final String initialDetail;
   final String initialCourse;
   final int weekday;
   final List<Entry> entries;
@@ -16,6 +17,7 @@ class Editor extends StatefulWidget {
     super.key,
     this.original,
     this.initialTitle = '',
+    this.initialDetail = '',
     this.initialCourse = '',
     required this.weekday,
   });
@@ -29,7 +31,7 @@ class _EditorState extends State<Editor> {
   bool get lesson => widget.kind == Kind.lesson;
   bool get task => widget.kind == Kind.task;
   late String title = old?.title ?? widget.initialTitle;
-  late String detail = old?.detail ?? '';
+  late String detail = old?.detail ?? widget.initialDetail;
   late String room = old?.room ?? '';
   late String course = old?.course ?? widget.initialCourse;
   late int weekday = old?.weekday ?? widget.weekday;
