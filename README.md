@@ -48,7 +48,9 @@ Perintah berikut menggunakan Command Prompt (CMD) pada Windows. Contoh lokasi pr
 
 ### 3.1. Menjalankan Flutter
 
-Project ini menggunakan Flutter 3.50.4, Dart 3.14.4 dan Android SDK Platform 37. Siapkan Android Emulator / HP dengan USB debugging, kemudian jalankan perintah berikut dari CMD.
+Project ini menggunakan Flutter 3.50.4, Dart 3.14.4 dan Android SDK Platform 37. Beberapa plugin menggunakan SDK Platform 35 dan 36. Jika proses build belum dapat meng-install package tersebut, buka SDK Manager di Android Studio lalu pilih SDK Platform 35, 36, 37 dan NDK (Side by side) versi 28.2.13676358.
+
+Siapkan Android Emulator / HP dengan USB debugging, kemudian jalankan perintah berikut dari CMD.
 
 ```bat
 cd /d D:\Federico\Project\ingetin\frontend
@@ -99,6 +101,17 @@ flutter run --dart-define=API_URL=http://127.0.0.1:8080
 Pilih icon awan pada bagian atas aplikasi kemudian pilih **Buat backup**. Jika kabel dilepas dan disambungkan kembali, jalankan kembali perintah `adb reverse`. Untuk melepas pemetaan port, jalankan `"%ADB%" reverse --remove tcp:8080` di CMD yang sama.
 
 API ini digunakan untuk satu pengguna di laptop sendiri dan belum memiliki login. Alamat HTTP lokal diizinkan pada debug build. Hindari mengekspos API tersebut ke internet.
+
+### 3.4. Membuat APK untuk HP Android
+
+Jika kita ingin mencoba aplikasi tanpa menjalankan `flutter run` setiap kali menggunakannya, maka kita dapat membuat APK dari folder `frontend`.
+
+```bat
+cd /d D:\Federico\Project\ingetin\frontend
+flutter build apk --debug --dart-define=API_URL=http://127.0.0.1:8080
+```
+
+File hasil build terdapat pada `build\app\outputs\flutter-apk\app-debug.apk`. Setelah APK terpasang di HP, kabel USB hanya diperlukan saat menghubungkan aplikasi dengan server backup di laptop menggunakan `adb reverse`.
 
 ## 4. Apa Saja Endpoint yang Digunakan?
 
