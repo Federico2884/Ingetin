@@ -161,3 +161,16 @@ flutter test --dart-define=TEST_API=true --dart-define=API_URL=http://127.0.0.1:
 - [Store](frontend/lib/store.dart) menangani operasi SQLite dan request Dio. Pemulihan data dilakukan dalam satu transaction sehingga jika salah satu proses insertion gagal, data sebelumnya tetap ada.
 - [Reminders](frontend/lib/reminders.dart) mengatur pengingat di Android.
 - [Backend](backend/main.go) membuka koneksi PostgreSQL dan menjalankan [handler backup](backend/backup.go).
+
+## 7. Bagaimana Cara Kerja CI/CD pada Ingetin?
+
+Continuous Integration (CI) merupakan proses pengujian yang dijalankan setiap kali kita melakukan push ke suatu branch atau membuat / memperbarui pull request ke `main`. [Workflow Ingetin](.github/workflows/ci-cd.yml) memeriksa format kode, menjalankan `go vet` dan `flutter analyze`, kemudian menguji Flutter dan API Go menggunakan PostgreSQL sementara di GitHub Actions.
+
+Misal kita mengubah format data backup pada Go. Apakah data yang dikirim Flutter masih dapat dibaca kembali? Untuk memeriksanya, test mengirim data melalui Dio, mengambil kembali isi backup dan membandingkannya dengan data awal. Jika hasilnya berbeda, maka test gagal dan proses build untuk distribusi tidak dijalankan.
+
+Continuous Delivery (CD) dijalankan setelah CI berhasil pada push ke `main`. Kita juga dapat membuka [Actions](https://github.com/Federico2884/Ingetin/actions/workflows/ci-cd.yml), memilih **Run workflow** dan menentukan branch yang ingin diuji. Setelah proses selesai, buka hasil run tersebut lalu pilih **Artifacts**. Kedua file berikut tersedia selama 14 hari.
+
+- `Ingetin-Android-debug` berisi APK untuk pengujian di HP. Jika signature APK berbeda dengan versi yang sudah terpasang, lakukan backup sebelum menghapus versi lama karena data SQLite di HP ikut terhapus saat uninstall.
+- `Ingetin-Windows-x64` berisi `ingetin-server.exe`, `server.cmd` dan `compose.yaml`. Setelah diekstrak, jalankan Docker Desktop, siapkan `.env` sesuai bagian 3.2 lalu jalankan `server.cmd`. Paket ini dapat digunakan tanpa meng-install Go.
+
+Jika salah satu proses gagal, buka job yang bertanda silang pada halaman run, kemudian pilih langkah yang gagal untuk melihat pesan errornya. Workflow ini tidak mengunggah aplikasi ke Play Store.
