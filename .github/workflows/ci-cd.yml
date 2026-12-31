@@ -106,6 +106,7 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      - uses: android-actions/setup-android@v4
       - name: Siapkan Android NDK
         run: |
           ndk=28.2.13676358
